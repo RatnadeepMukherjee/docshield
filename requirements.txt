@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+httpx
+pytest
+pypdf
+python-docx
+beautifulsoup4
+python-multipartreportlab

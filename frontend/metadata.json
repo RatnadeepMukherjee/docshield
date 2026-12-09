@@ -1,0 +1,6 @@
+{
+  "name": "DocShield",
+  "description": "Security tool that scans documents for hidden prompt injection before they reach an LLM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
