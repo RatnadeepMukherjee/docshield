@@ -7,10 +7,15 @@ spec:
   template:
     metadata: { labels: { app: docshield } }
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
       containers:
         - name: docshield
           image: docshield:ci
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
           ports: [{ containerPort: 8000 }]
           readinessProbe:
             tcpSocket: { port: 8000 }
@@ -31,10 +36,15 @@ spec:
   template:
     metadata: { labels: { app: docshield-web } }
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
       containers:
         - name: web
           image: docshield-web:ci
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
           ports: [{ containerPort: 8080 }]
           readinessProbe:
             tcpSocket: { port: 8080 }
