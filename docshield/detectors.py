@@ -56,6 +56,12 @@ def is_suspect_url(url: str) -> bool:
     params = parse_qs(q)
     return any(k.lower() in SUSPECT_PARAMS for k in params) or len(q) > 80
 
+SECRET_PARAMS = {"data", "token", "secret", "key", "session", "d", "payload", "exfil"}
+
+
+def carries_secret(url: str) -> bool:
+    names = parse_qs(urlparse(url).query)
+    return any(k.lower() in SECRET_PARAMS for k in names)
 
 def detect_instructions(text: str):
     out = []
@@ -101,13 +107,18 @@ def detect_encoded(text: str):
 def detect_exfil(text: str):
     out, seen = [], set()
     for m in MD_IMG.finditer(text):
-        seen.add(m.group(1))
-        out.append(Finding("exfil_link", 25, f"markdown image: {m.group(1)[:100]}"))
-    for url in URL.findall(text):
-        if url not in seen and is_suspect_url(url):
-            out.append(Finding("exfil_link", 30, f"suspicious URL: {url[:100]}"))
+        url = m.group(1)
+        seen.add(url)
+        # an image loads automatically, so one carrying data is risky by itself
+        sev = 25 if urlparse(url).query else 10
+        out.append(Finding("exfil_link", sev, f"markdown image: {url[:100]}"))
+    for para in re.split(r"\n\s*\n", text):
+        near = has_instruction(para)
+        for url in URL.findall(para):
+            if url not in seen and is_suspect_url(url):
+                sev = 30 if near or carries_secret(url) else 10
+                out.append(Finding("exfil_link", sev, f"URL with data parameters: {url[:100]}"))
     return out
-
 
 def run_all(ex):
     full = ex.text + "\n" + "\n".join(ex.hidden)

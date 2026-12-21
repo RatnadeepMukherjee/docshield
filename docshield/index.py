@@ -1,0 +1,1 @@
+from docshield.api import app
