@@ -1,0 +1,43 @@
+name: docshield-secure-deploy
+on: [push]
+env:
+  TRIVY: aquasec/trivy:0.69.3
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Tests
+        run: pip install -r requirements.txt && python -m pytest -q
+      - name: Code scans
+        run: |
+          docker run --rm -v "$PWD:/src" ghcr.io/gitleaks/gitleaks:v8.24.0 dir /src
+          pipx run semgrep scan --config auto --error
+          docker run --rm -v "$PWD:/src" $TRIVY fs --exit-code 1 --severity HIGH,CRITICAL /src
+      - name: Build and scan images
+        run: |
+          docker build -t docshield:ci .
+          docker build -t docshield-web:ci frontend
+          for img in docshield:ci docshield-web:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock $TRIVY image --ignore-unfixed --exit-code 1 --severity HIGH,CRITICAL $img
+          done
+      - uses: helm/kind-action@v1
+        with: { cluster_name: ci }
+      - name: Deploy
+        run: |
+          kind load docker-image docshield:ci docshield-web:ci --name ci
+          kubectl apply -f k8s/
+          kubectl rollout status deploy/docshield --timeout=180s
+          kubectl rollout status deploy/docshield-web --timeout=180s
+      - name: DAST
+        run: |
+          kubectl port-forward svc/docshield 8000:80 &
+          kubectl port-forward svc/docshield-web 3000:80 &
+          sleep 5
+          docker run --rm --network host zaproxy/zap-stable zap-api-scan.py -t http://localhost:8000/openapi.json -f openapi -I
+          docker run --rm --network host zaproxy/zap-stable zap-baseline.py -t http://localhost:3000 -I
+      - name: Scale down
+        if: always()
+        run: kubectl scale deploy/docshield deploy/docshield-web --replicas=0 || true

@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: docshield }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: docshield } }
+  template:
+    metadata: { labels: { app: docshield } }
+    spec:
+      containers:
+        - name: docshield
+          image: docshield:ci
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          readinessProbe:
+            tcpSocket: { port: 8000 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: docshield }
+spec:
+  selector: { app: docshield }
+  ports: [{ port: 80, targetPort: 8000 }]
+
+  ---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: docshield-web }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: docshield-web } }
+  template:
+    metadata: { labels: { app: docshield-web } }
+    spec:
+      containers:
+        - name: web
+          image: docshield-web:ci
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            tcpSocket: { port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: docshield-web }
+spec:
+  selector: { app: docshield-web }
+  ports: [{ port: 80, targetPort: 8080 }]

@@ -1,0 +1,6 @@
+.git
+.venv
+venv
+frontend
+benchmark
+tests

@@ -5,4 +5,5 @@ pytest
 pypdf
 python-docx
 beautifulsoup4
-python-multipartreportlab
+python-multipart
+reportlab
